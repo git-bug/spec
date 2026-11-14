@@ -140,12 +140,13 @@ in its root commit's operation pack (see [§7](#7-id-derivation)).
 Every operation is a JSON object. Its maps
 ([values.md §3](values.md#3-members-maps-and-null)) are `metadata`
 ([§6.1](#61-common-fields-present-in-every-operation)), `new_metadata`
-([§6.5](#65-setmetadataoperation-generic-pattern)) and `times`, in the entities that have it.
+([§6.6](#66-setmetadataoperation-generic-pattern)) and `times`, in the entities that have it.
 
 An operation of a known type that doesn't follow the specification of its entity is
 *invalid*: for example one without a required member, or with a value of the wrong type or
 outside what its member allows. An operation of an unknown type follows
-[§6.4](#64-unknown-operation-types), and a reader ignores the members it doesn't know.
+[§6.4](#64-unknown-operation-types), and a reader ignores the members it doesn't know
+([§6.5](#65-unknown-members)).
 
 A client judges an operation when it takes it in, not each time it reads it:
 
@@ -206,7 +207,31 @@ A conforming reader **must** accept and preserve operation objects whose `type` 
 recognized. Unknown operations **must not** affect the snapshot state; they **must** be
 retained verbatim if the entity is subsequently written back.
 
-### 6.5 SetMetadataOperation (generic pattern)
+### 6.5 Unknown members
+
+A member that a reader does not recognize never makes an operation of a known type invalid
+by itself: the reader ignores it, and judges and applies the operation from the members it
+knows. Such members stay part of the operation: its ID covers them
+([§6.2](#62-operation-id)), and they are retained verbatim with the rest of the pack.
+
+An operation type can therefore be given an optional member without a new format version.
+For a reader that ignores the member, the operation **must** keep its meaning without it: a
+reader that does not know why a bug was closed still reads that it was closed (see
+[bug.md §5.4](bug.md#54-setstatusoperation-type-4)). A member without which the operation
+cannot be understood belongs to a new operation type
+([§6.4](#64-unknown-operation-types)).
+
+A writer **must not** write, in an operation it creates, a member that the specification
+does not define: data of its own goes in `metadata`
+([§6.1](#61-common-fields-present-in-every-operation)). A member defined later then holds
+only values written for it.
+
+A client that knows the member judges it like any other: a value that breaks its
+specification makes the operation invalid ([§6](#6-operations)). A client that predates the
+member cannot judge it, and takes such an operation in. Only a writer that breaks the
+specification writes one.
+
+### 6.6 SetMetadataOperation (generic pattern)
 
 `SetMetadataOperation` is a generic operation type defined in the DAG layer and usable by
 any entity. Its concrete `type` integer is assigned by each entity (see the entity-specific
@@ -225,12 +250,36 @@ a later `SetMetadataOperation`.
 Without `new_metadata`, the operation adds no metadata. Its keys and values follow the
 rules of `metadata` ([§6.1](#61-common-fields-present-in-every-operation)).
 
-### 6.6 NoOpOperation (generic pattern)
+### 6.7 NoOpOperation (generic pattern)
 
 `NoOpOperation` is a generic operation type defined in the DAG layer. It carries no
 entity-specific fields beyond the common ones and does not change the snapshot. It is used
 by bridges and other tools to store metadata in the history without affecting the entity
 state. Its concrete `type` integer is assigned by each entity.
+
+### 6.8 References to other entities
+
+An operation may refer to another entity: a board item to a bug, a bug to the bug it is part
+of. The reference is the full ID of the entity, in the format of
+[ids.md §1](ids.md#1-format), together with its namespace when the operation may refer to
+entities of several types.
+
+The entity referred to may be absent from the repository: not fetched yet, never pushed by
+its author, held by another repository, or of a type the client does not implement. A
+reference is therefore **soft**:
+
+- A reader **must** accept an operation whose reference does not resolve, and keeps the
+  reference in the snapshot.
+- A client shows such a reference as a placeholder, and resolves it once the entity is
+  present.
+
+The same holds for a reference to an identity, other than the author of a pack
+([§5](#5-operation-pack-blob)).
+
+The snapshot of an entity never depends on the entities it refers to: they are not read to
+build it. What follows from several entities, such as the children of a bug or a cycle of
+parents, is derived when reading, from the entities present, as each entity spec defines.
+It is never stored, and no operation is written for it.
 
 
 ## 7. ID derivation
@@ -372,6 +421,9 @@ A conforming **reader**:
 - Checks the format version before decoding and returns a clear error on mismatch.
 - Verifies commit signatures when the author has registered keys ([§11](#11-signing)).
 - Accepts and silently skips operation types it does not recognize ([§6.4](#64-unknown-operation-types)).
+- Ignores the members it does not recognize, which never make an operation invalid by
+  themselves ([§6.5](#65-unknown-members)).
+- Accepts references to entities that are absent ([§6.8](#68-references-to-other-entities)).
 - Witnesses Lamport clock values, those of a remote entity once a merge takes it in
   ([§8](#8-lamport-clocks)).
 - Uses the clock-based operation ordering ([§9](#9-operation-ordering)).
@@ -381,6 +433,8 @@ A conforming **reader**:
 A conforming **writer**:
 
 - Never writes an invalid operation ([§6](#6-operations)).
+- Writes, in the operations it creates, only the members that the specification defines,
+  and data of its own in `metadata` ([§6.5](#65-unknown-members)).
 - Sets a nonce of 20–64 random bytes in every operation.
 - Writes each `ops` blob by the rules of [values.md](values.md): without `null`, with integers
   within range.
