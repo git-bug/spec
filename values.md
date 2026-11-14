@@ -221,4 +221,5 @@ Test vectors for text are in [`testdata/text.json`](testdata/text.json), and for
 in [`testdata/url.json`](testdata/url.json). Those for the JSON rules and base64 are among
 the vectors of each format: the `ops` blobs of
 [`testdata/dag-entity.json`](testdata/dag-entity.json), and the operations of
-[`testdata/bug.json`](testdata/bug.json) and [`testdata/config.json`](testdata/config.json).
+[`testdata/bug.json`](testdata/bug.json), [`testdata/board.json`](testdata/board.json) and
+[`testdata/config.json`](testdata/config.json).
