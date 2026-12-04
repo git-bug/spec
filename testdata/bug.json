@@ -61,8 +61,7 @@
             "type": 2,
             "timestamp": 1609470000,
             "nonce": "DDDDDDDDDDDDDDDDDDDDDDDDDDDD",
-            "title": "segfault on empty input in parser",
-            "was": "segfault on empty input"
+            "title": "segfault on empty input in parser"
           }
         ]
       }
@@ -130,13 +129,13 @@
       {"op": {"type": 4, "status": 2, "nonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAA="}, "note": "a nonce of 20 bytes, padded"},
       {"op": {"type": 3, "message": "", "files": ["e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"]}, "note": "a git hash of 40 characters, SHA-1"},
       {"op": {"type": 1, "title": "crash", "message": "", "metadata": {"github-id": "I_1", "note": "a\nb"}}, "note": "a metadata value is multi-line text"},
-      {"op": {"type": 4, "status": 2, "nonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAB="}, "note": "the unused bits of a nonce are ignored"}
+      {"op": {"type": 4, "status": 2, "nonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAB="}, "note": "the unused bits of a nonce are ignored"},
+      {"op": {"type": 2, "title": "crash on start"}, "note": "without was"}
     ],
     "invalid": [
       {"op": {"type": 1, "message": ""}, "note": "without a title"},
       {"op": {"type": 1, "title": "crash"}, "note": "without a message"},
       {"op": {"type": 1, "title": "crash", "message": null}, "note": "a message that is null is absent"},
-      {"op": {"type": 2, "title": "crash on start"}, "note": "without was"},
       {"op": {"type": 3}, "note": "without a message"},
       {"op": {"type": 4}, "note": "without a status"},
       {"op": {"type": 4, "status": 2, "timestamp": 0}, "note": "a timestamp is not 0"},

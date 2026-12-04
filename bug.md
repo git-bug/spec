@@ -90,13 +90,15 @@ Changes the bug title.
 | Field          | JSON key | Type   | Required | Description                                           |
 |----------------|----------|--------|----------|-------------------------------------------------------|
 | New title      | `title`  | string | yes      | The new title; text, not blank                        |
-| Previous title | `was`    | string | yes      | Title before the change; text                         |
+| Previous title | `was`    | string | no       | Deprecated; text                                      |
 
 **Apply**: replaces the snapshot title unconditionally. **Last-write-wins**: two concurrent
 title changes are resolved by the total operation order
 ([dag-entity.md §9](dag-entity.md#9-operation-ordering)) — the one that
-sorts last wins. The `was` field is informational only and is not validated against the
-current snapshot state.
+sorts last wins.
+
+`was` is deprecated: a writer **must not** write it, and a reader ignores its value. Older
+writers recorded the previous title there, and nothing checked it.
 
 Example:
 ```json
@@ -104,8 +106,7 @@ Example:
   "type": 2,
   "timestamp": 1609462800,
   "nonce": "9k3mP1QrX8aLuYoW5NcTzAAAAAA=",
-  "title": "segfault on empty input in parser",
-  "was": "segfault on empty input"
+  "title": "segfault on empty input in parser"
 }
 ```
 
