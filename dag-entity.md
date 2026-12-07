@@ -225,13 +225,6 @@ a later `SetMetadataOperation`.
 Without `new_metadata`, the operation adds no metadata. Its keys and values follow the
 rules of `metadata` ([§6.1](#61-common-fields-present-in-every-operation)).
 
-### 6.6 NoOpOperation (generic pattern)
-
-`NoOpOperation` is a generic operation type defined in the DAG layer. It carries no
-entity-specific fields beyond the common ones and does not change the snapshot. It is used
-by bridges and other tools to store metadata in the history without affecting the entity
-state. Its concrete `type` integer is assigned by each entity.
-
 
 ## 7. ID derivation
 
