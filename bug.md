@@ -34,7 +34,7 @@ Operation types are encoded as integers in the `type` field of each operation JS
 | `SetStatusOp`   | 4       | Change the bug status                                                   |
 | `LabelChangeOp` | 5       | Add or remove labels                                                    |
 | `EditCommentOp` | 6       | Edit an existing comment                                                |
-| `NoOpOp`        | 7       | No-op (used by bridges to store metadata)                               |
+| —               | 7       | Reserved, see [§5.7](#57-reserved-type-7)                               |
 | `SetMetadataOp` | 8       | Annotate another operation with metadata                                |
 
 A reader **must** accept packs containing type values not listed above (see
@@ -219,12 +219,12 @@ Example:
 }
 ```
 
-### 5.7 NoOpOperation (type 7)
+### 5.7 Reserved (type 7)
 
-No entity-specific fields beyond the common ones. Does not change the bug state. Used by
-bridges to record an event in the history without modifying the snapshot.
-
-See [dag-entity.md §6.6](dag-entity.md#66-noopoperation-generic-pattern).
+This type is reserved, and not to be assigned to another operation. A writer **must not**
+write it, and a reader handles it as an unknown type
+([dag-entity.md §6.4](dag-entity.md#64-unknown-operation-types)). Older versions of this
+specification defined it as an operation without an effect, only there for its metadata.
 
 ### 5.8 SetMetadataOperation (type 8)
 
