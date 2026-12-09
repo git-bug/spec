@@ -1,6 +1,6 @@
 # Specification: bug entity
 
-This document specifies the operation types for the `bug` entity in git-bug. It assumes
+This document specifies the operation types for the `bug` entity in `git-bug`. It assumes
 familiarity with the generic DAG entity format described in [dag-entity.md](dag-entity.md).
 
 
@@ -247,7 +247,7 @@ that arrives in operation order persists permanently and cannot be overridden.
 
 The `metadata` field present on every operation (see
 [dag-entity.md §6.1](dag-entity.md#61-common-fields-present-in-every-operation)) is used
-primarily by bridges to record the correspondence between a git-bug operation and its
+primarily by bridges to record the correspondence between a `git-bug` operation and its
 counterpart on a remote issue tracker.
 
 ### 6.1 Well-known keys

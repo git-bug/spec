@@ -1,6 +1,6 @@
 # Specification: config entity
 
-This document specifies the `config` entity in git-bug: the settings shared by every clone
+This document specifies the `config` entity in `git-bug`: the settings shared by every clone
 of a repository. It assumes familiarity with the generic DAG entity format described in
 [dag-entity.md](dag-entity.md).
 

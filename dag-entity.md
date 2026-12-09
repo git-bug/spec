@@ -1,8 +1,8 @@
 # Specification: DAG entity format
 
 This document is the formal specification for the generic data format used by all entities in
-git-bug (bugs, pull-requests, etc.). It is intended for contributors and for authors of
-third-party clients that read or write git-bug data.
+`git-bug` (bugs, pull-requests, etc.). It is intended for contributors and for authors of
+third-party clients that read or write `git-bug` data.
 
 
 ## 1. Overview
@@ -53,11 +53,11 @@ entities under the same reference, and are never merged (see scenario 5 of
 Each commit in the entity's history points to a git tree with the following entries. All
 entries whose value is a metadata label (clocks, version) point to the **empty blob**
 (`e69de29bb2d1d6434b8b29ae775ad8c2e48c5391`); the information is encoded in the entry
-name, not in the blob content. git-bug writes this blob with `git hash-object` on every
+name, not in the blob content. `git-bug` writes this blob with `git hash-object` on every
 commit (equivalent to storing an empty byte sequence); git deduplicates it automatically so
 only one copy ever exists in the repository. Because all metadata entries share the same
 object, no additional data is transferred when pushing or fetching — any repository that
-has ever stored a git-bug entity already has it.
+has ever stored a `git-bug` entity already has it.
 
 | Tree entry name    | Object type  | Required                              | Meaning                                                                             |
 |--------------------|--------------|---------------------------------------|-------------------------------------------------------------------------------------|
@@ -251,7 +251,7 @@ in which two operations share the same ID.
 
 ## 8. Lamport clocks
 
-git-bug uses [Lamport logical clocks](https://en.wikipedia.org/wiki/Lamport_timestamps) to
+`git-bug` uses [Lamport logical clocks](https://en.wikipedia.org/wiki/Lamport_timestamps) to
 impose a causal order on entities across repositories.
 
 Each entity type maintains two clocks:
@@ -339,7 +339,7 @@ When any other repo syncs later, the fast-forward check (scenario 4) finds that 
 already an ancestor of the merge commit and advances to it without creating another merge commit. In a ring
 of repos syncing in a cycle, each round of pulls can only reduce the number of unresolved
 divergences; eventually all repos fast-forward to the same tip. The DAG grows monotonically
-(git-bug only accepts fast-forward pushes), so a merged state can never be overwritten.
+(`git-bug` only accepts fast-forward pushes), so a merged state can never be overwritten.
 
 ## 11. Signing
 
