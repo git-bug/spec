@@ -18,8 +18,8 @@ thread of comments. Its state is derived by replaying an ordered sequence of ope
 | Git reference  | `refs/bugs/<bug-id>` |
 | Format version | 4                    |
 
-The bug's ID equals the ID of its first operation pack, which in turn equals the ID of its
-`CreateOperation` (the only operation in the first pack).
+The bug's ID equals the ID of its `CreateOperation`, the first operation of the first pack
+(see [ids.md](ids.md#2-derivation)).
 
 
 ## 3. Operation type constants
@@ -28,13 +28,13 @@ Operation types are encoded as integers in the `type` field of each operation JS
 
 | Constant        | Integer | Description                                                             |
 |-----------------|---------|-------------------------------------------------------------------------|
-| `CreateOp`      | 1       | Create the bug (must be the first and only operation in the first pack) |
+| `CreateOp`      | 1       | Create the bug (the first operation, and only it)                       |
 | `SetTitleOp`    | 2       | Change the bug title                                                    |
 | `AddCommentOp`  | 3       | Add a comment                                                           |
 | `SetStatusOp`   | 4       | Change the bug status                                                   |
 | `LabelChangeOp` | 5       | Add or remove labels                                                    |
 | `EditCommentOp` | 6       | Edit an existing comment                                                |
-| `NoOpOp`        | 7       | No-op (used by bridges to store metadata)                               |
+| —               | 7       | Reserved, see [§5.7](#57-reserved-type-7)                               |
 | `SetMetadataOp` | 8       | Annotate another operation with metadata                                |
 
 A reader **must** accept packs containing type values not listed above (see
@@ -43,15 +43,18 @@ A reader **must** accept packs containing type values not listed above (see
 
 ## 4. Initial invariant
 
-A valid bug's first operation **must** be a `CreateOperation` (type 1). No other
-`CreateOperation` may appear in subsequent operations.
+A bug's first operation **must** be a `CreateOperation` (type 1). A `CreateOperation`
+anywhere else is invalid ([dag-entity.md §6](dag-entity.md#6-operations)).
 
 
 ## 5. Operation schemas
 
 All operations include the common fields defined in
 [dag-entity.md §6.1](dag-entity.md#61-common-fields-present-in-every-operation).
-Only entity-specific fields are listed below.
+Only entity-specific fields are listed below. Text, multi-line text and blank text are
+defined in [values.md](values.md#5-text), operation IDs in [ids.md §1](ids.md#1-format), and
+git hashes in [dag-entity.md §6.3](dag-entity.md#63-file-attachments). An operation that breaks these rules is
+invalid ([dag-entity.md §6](dag-entity.md#6-operations)).
 
 ### 5.1 CreateOperation (type 1)
 
@@ -59,21 +62,21 @@ Creates the bug. The ID of this operation becomes the bug's ID.
 
 | Field   | JSON key  | Type                      | Required | Description                                        |
 |---------|-----------|---------------------------|----------|----------------------------------------------------|
-| Title   | `title`   | string                    | yes      | Single-line bug title; must not be empty           |
-| Message | `message` | string                    | yes      | Opening comment body (may be empty)                |
-| Files   | `files`   | array of git hash strings | yes      | Blobs referenced in `message`; empty array if none |
+| Title   | `title`   | string                    | yes      | Bug title; text, not blank                         |
+| Message | `message` | string                    | yes      | Opening comment; multi-line text                   |
+| Files   | `files`   | array of git hashes       | no       | Blobs referenced in `message`; none if absent      |
 
 **Apply**: initializes all snapshot fields. Sets the bug ID (equal to this operation's ID),
 the author, the title, and the first comment. The opening comment is identified by this
-operation's ID; its combined ID (see [README.md](README.md#combined-ids)) is exposed in
-APIs and UIs. A second `CreateOperation` encountered during replay is silently ignored.
+operation's ID; its combined ID (see [ids.md](ids.md#5-combined-ids)) is exposed in
+APIs and UIs.
 
 Example:
 ```json
 {
   "type": 1,
   "timestamp": 1609459200,
-  "nonce": "rv5N8TwqB3sGKhBxVoNFPw==",
+  "nonce": "rv5N8TwqB3sGKhBxVoNFPwAAAAA=",
   "title": "segfault on empty input",
   "message": "Running `./app` with no arguments crashes.",
   "files": []
@@ -86,22 +89,24 @@ Changes the bug title.
 
 | Field          | JSON key | Type   | Required | Description                                           |
 |----------------|----------|--------|----------|-------------------------------------------------------|
-| New title      | `title`  | string | yes      | The new title                                         |
-| Previous title | `was`    | string | yes      | The title before this change (for display in history) |
+| New title      | `title`  | string | yes      | The new title; text, not blank                        |
+| Previous title | `was`    | string | no       | Deprecated; text                                      |
 
 **Apply**: replaces the snapshot title unconditionally. **Last-write-wins**: two concurrent
-title changes are resolved by the total operation order (§9 of the DAG spec) — the one that
-sorts last wins. The `was` field is informational only and is not validated against the
-current snapshot state.
+title changes are resolved by the total operation order
+([dag-entity.md §9](dag-entity.md#9-operation-ordering)) — the one that
+sorts last wins.
+
+`was` is deprecated: a writer **must not** write it, and a reader ignores its value. Older
+writers recorded the previous title there, and nothing checked it.
 
 Example:
 ```json
 {
   "type": 2,
   "timestamp": 1609462800,
-  "nonce": "9k3mP1QrX8aLuYoW5NcTzA==",
-  "title": "segfault on empty input in parser",
-  "was": "segfault on empty input"
+  "nonce": "9k3mP1QrX8aLuYoW5NcTzAAAAAA=",
+  "title": "segfault on empty input in parser"
 }
 ```
 
@@ -111,21 +116,22 @@ Adds a comment to the bug thread.
 
 | Field   | JSON key  | Type                      | Required | Description                                        |
 |---------|-----------|---------------------------|----------|----------------------------------------------------|
-| Message | `message` | string                    | yes      | Comment body (may be empty)                        |
-| Files   | `files`   | array of git hash strings | yes      | Blobs referenced in `message`; empty array if none |
+| Message | `message` | string                    | yes      | Comment body; multi-line text                      |
+| Files   | `files`   | array of git hashes       | no       | Blobs referenced in `message`; none if absent      |
 
 **Apply**: appends a new comment to the snapshot's comment list. The comment is identified
-by this operation's ID; its combined ID (see [README.md](README.md#combined-ids)) is
+by this operation's ID; its combined ID (see [ids.md](ids.md#5-combined-ids)) is
 exposed in APIs and UIs. **Grow-only log semantics**: two concurrent `AddCommentOperation`s
 both survive as distinct comments; no comment is ever dropped or overwritten by another.
-Their relative order in the list follows the total operation order (§9 of the DAG spec).
+Their relative order in the list follows the total operation order
+([dag-entity.md §9](dag-entity.md#9-operation-ordering)).
 
 Example:
 ```json
 {
   "type": 3,
   "timestamp": 1609466400,
-  "nonce": "hWqB2nK7sLmXpTrY4NcVzE==",
+  "nonce": "hWqB2nK7sLmXpTrY4NcVzEAAAAA=",
   "message": "Reproduced on version 1.2.3.",
   "files": []
 }
@@ -147,19 +153,19 @@ Example:
 {
   "type": 4,
   "timestamp": 1609470000,
-  "nonce": "dPx3oR8mN2bQcFyV6LtUwA==",
+  "nonce": "dPx3oR8mN2bQcFyV6LtUwAAAAAA=",
   "status": 2
 }
 ```
 
 ### 5.5 LabelChangeOperation (type 5)
 
-Adds and/or removes labels. Labels are arbitrary non-empty strings.
+Adds and/or removes labels. A label is text that is not blank, of any length.
 
-| Field          | JSON key  | Type             | Required | Description                    |
-|----------------|-----------|------------------|----------|--------------------------------|
-| Added labels   | `added`   | array of strings | yes      | Labels to add; may be empty    |
-| Removed labels | `removed` | array of strings | yes      | Labels to remove; may be empty |
+| Field          | JSON key  | Type             | Required | Description                      |
+|----------------|-----------|------------------|----------|----------------------------------|
+| Added labels   | `added`   | array of strings | no       | Labels to add; none if absent    |
+| Removed labels | `removed` | array of strings | no       | Labels to remove; none if absent |
 
 At least one of `added` or `removed` must be non-empty.
 
@@ -167,14 +173,16 @@ At least one of `added` or `removed` must be non-empty.
 removes each label in `removed` if present (both are idempotent). The set is sorted
 lexicographically after each update. **Set semantics with last-write-wins conflict
 resolution per label**: if two concurrent operations add and remove the same label, the one
-that sorts last in the total operation order determines the final state.
+that sorts last in the total operation order determines the final state. A label in `added`
+that the repository config doesn't allow at the time of the operation is not added (see
+[config.md §9.3](config.md#93-allowed-labels)).
 
 Example:
 ```json
 {
   "type": 5,
   "timestamp": 1609473600,
-  "nonce": "eQw4pT9nL3mKbVxR7UcFyZ==",
+  "nonce": "eQw4pT9nL3mKbVxR7UcFyZAAAAA=",
   "added": ["bug", "crash"],
   "removed": []
 }
@@ -187,9 +195,9 @@ Edits the body of an existing comment (including the opening comment created by
 
 | Field   | JSON key  | Type                      | Required | Description                                                |
 |---------|-----------|---------------------------|----------|------------------------------------------------------------|
-| Target  | `target`  | 64-char hex string        | yes      | ID of the operation that originally created the comment    |
-| Message | `message` | string                    | yes      | New comment body                                           |
-| Files   | `files`   | array of git hash strings | yes      | Blobs referenced in the new `message`; empty array if none |
+| Target  | `target`  | operation ID              | yes      | ID of the operation that originally created the comment    |
+| Message | `message` | string                    | yes      | New comment body; multi-line text                          |
+| Files   | `files`   | array of git hashes       | no       | Blobs referenced in the new `message`; none if absent      |
 
 **Apply**: locates the comment whose creating operation ID matches `target` and scans the
 timeline. If not found, the operation is a silent no-op. If found, the
@@ -204,35 +212,35 @@ Example:
 {
   "type": 6,
   "timestamp": 1609477200,
-  "nonce": "fRv5qX8oM4nLaWyT2UbFzK==",
+  "nonce": "fRv5qX8oM4nLaWyT2UbFzKAAAAA=",
   "target": "a3b4c5d6e7f8a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a1b2c3d4e5f6a7b8",
   "message": "Reproduced on versions 1.2.3 and 1.2.4.",
   "files": []
 }
 ```
 
-### 5.7 NoOpOperation (type 7)
+### 5.7 Reserved (type 7)
 
-No entity-specific fields beyond the common ones. Does not change the bug state. Used by
-bridges to record an event in the history without modifying the snapshot.
-
-See [dag-entity.md §6.6](dag-entity.md#66-noopoperation-generic-pattern).
+This type is reserved, and not to be assigned to another operation. A writer **must not**
+write it, and a reader handles it as an unknown type
+([dag-entity.md §6.4](dag-entity.md#64-unknown-operation-types)). Older versions of this
+specification defined it as an operation without an effect, only there for its metadata.
 
 ### 5.8 SetMetadataOperation (type 8)
 
 See [dag-entity.md §6.5](dag-entity.md#65-setmetadataoperation-generic-pattern) for the
 full semantics. The `target` ID refers to any operation in the bug's history.
 
+| Field        | JSON key       | Type                   | Required |
+|--------------|----------------|------------------------|----------|
+| Target       | `target`       | operation ID           | yes      |
+| New metadata | `new_metadata` | object (string→string) | no       |
+
 **Apply**: scans all operations in the snapshot for the one whose ID matches `target`, then
 merges `new_metadata` into its metadata map. **First-write-wins per key**: if a key is
 already present (set by the operation's inline `metadata` or a prior `SetMetadataOperation`
 in the total order), the new value is silently discarded. This means the first annotation
 that arrives in operation order persists permanently and cannot be overridden.
-
-| Field        | JSON key       | Type                   | Required |
-|--------------|----------------|------------------------|----------|
-| Target       | `target`       | 64-char hex string     | yes      |
-| New metadata | `new_metadata` | object (string→string) | yes      |
 
 
 ## 6. Operation metadata

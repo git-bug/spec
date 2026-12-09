@@ -1,5 +1,5 @@
 {
-  "_comment": "Test vectors for the DAG entity format. Hash values are computed by the reference implementation (Go encoding/json + crypto/sha256). Run 'go test ./doc/spec/...' to verify.",
+  "_comment": "Test vectors for the DAG entity format. IDs are computed by the reference implementation (Go encoding/json + crypto/sha256). Git object hashes are the ones of a SHA-1 repository. Some operations hold \"files\": null, which reads as absent: no file (values.md §3).",
 
   "id_derivation": [
     {
@@ -8,7 +8,7 @@
       "expected_id": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "description": "Operation pack with a single CreateOperation. Input is the exact bytes produced by Go's json.Marshal of the operationPack struct.",
+      "description": "Operation pack with a single CreateOperation: its ID is the SHA-256 of the exact bytes of the ops blob.",
       "input": {
         "author": {"id": "b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7"},
         "ops": [
@@ -22,8 +22,9 @@
           }
         ]
       },
-      "note": "The expected_id below is the SHA-256 of the compact JSON encoding of input (no spaces). Fill in by running the reference implementation.",
-      "expected_id": "<run: go test ./doc/spec/... -run TestVectors to generate>"
+      "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"title\":\"test bug\",\"message\":\"\",\"files\":null}]}",
+      "note": "raw is input as written in git: compact JSON, with the keys in this order. expected_id is the SHA-256 of raw.",
+      "expected_id": "e38873b1914f55f93b5c1bf7c90539ea309c8edfbd5cde159e5f07559da576f0"
     }
   ],
 
@@ -33,10 +34,11 @@
       "entries": [
         {"name": "create-clock-1", "type": "blob", "hash": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"},
         {"name": "edit-clock-1",   "type": "blob", "hash": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"},
-        {"name": "ops",            "type": "blob", "hash": "<sha256 of the ops JSON blob>"},
+        {"name": "ops",            "type": "blob", "hash": "70bc360cd82ec97787eff211c4b228872eaea9ae"},
         {"name": "version-4",      "type": "blob", "hash": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"}
       ],
       "notes": [
+        "'ops' holds the first operation pack example below, whose bytes are the raw of id_derivation.",
         "The empty blob hash e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 is used for all metadata entries.",
         "Entry names are sorted lexicographically by git.",
         "No 'extra/' subtree because this operation has no file attachments."
@@ -46,7 +48,7 @@
       "description": "Git tree for a later (non-root) commit with edit-clock=2, format version 4",
       "entries": [
         {"name": "edit-clock-2", "type": "blob", "hash": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"},
-        {"name": "ops",         "type": "blob", "hash": "<sha256 of the ops JSON blob>"},
+        {"name": "ops",         "type": "blob", "hash": "<git hash of the ops blob>"},
         {"name": "version-4",   "type": "blob", "hash": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"}
       ],
       "notes": [
@@ -58,15 +60,47 @@
       "description": "Git tree for a merge commit (empty ops, two parents)",
       "entries": [
         {"name": "edit-clock-3", "type": "blob", "hash": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"},
-        {"name": "ops",         "type": "blob", "hash": "<sha256 of '{\"author\":{\"id\":\"...\"},\"ops\":[]}'>" },
+        {"name": "ops",         "type": "blob", "hash": "615d687cbe8d87ce9739ac16c1c75597f66d96db"},
         {"name": "version-4",   "type": "blob", "hash": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"}
       ],
       "notes": [
+        "'ops' holds the empty operation pack example below, as compact JSON.",
         "Merge commits have two parents in git but their ops array is empty.",
         "The edit clock is advanced past both parents."
       ]
     }
   ],
+
+  "tree_examples": {
+    "description": "Entries of a commit's tree, as a reader finds them in git (dag-entity.md §3 and §4), for an entity of format version 4. An entry is its name, or an object with its name, its git mode, 100644 for a regular file, 100755 for an executable, 120000 for a symbolic link or 040000 for a tree, and its content: the bytes of a blob as a string, the entries of a tree in the same form. An entry given by its name alone is ops, holding a valid pack, or points to the empty blob. root tells whether the commit is the root. Everything else about the commit is valid, its edit clock against those of its parents included. verdict is valid or entity rejected.",
+    "examples": [
+      {"verdict": "valid", "root": true, "entries": ["create-clock-1", "edit-clock-5", "ops", "version-4"], "note": "the reference for a root commit"},
+      {"verdict": "valid", "root": false, "entries": ["edit-clock-5", "ops", "version-4"], "note": "the reference for another commit"},
+      {"verdict": "valid", "root": false, "entries": ["edit-clock-5", {"name": "notes", "mode": "100644", "content": "text"}, "ops", "version-4"], "note": "an entry that belongs to no row, ignored with its content"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-5", "edit-clock-9", "ops", "version-4"], "note": "two edit clocks"},
+      {"verdict": "entity rejected", "root": false, "entries": ["ops", "version-4"], "note": "no edit clock"},
+      {"verdict": "entity rejected", "root": true, "entries": ["create-clock-1", "create-clock-2", "edit-clock-5", "ops", "version-4"], "note": "two creation clocks"},
+      {"verdict": "entity rejected", "root": true, "entries": ["edit-clock-5", "ops", "version-4"], "note": "a root commit without a creation clock"},
+      {"verdict": "entity rejected", "root": false, "entries": ["create-clock-1", "edit-clock-5", "ops", "version-4"], "note": "a creation clock on a commit other than the root"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-5", "ops", "version-4", "version-5"], "note": "two format versions"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-5", "ops"], "note": "no format version"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-5", "version-4"], "note": "no ops"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-007", "ops", "version-4"], "note": "a clock with leading zeros"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-+7", "ops", "version-4"], "note": "a clock with a sign"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-0x7", "ops", "version-4"], "note": "a clock in hexadecimal"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-", "ops", "version-4"], "note": "a clock without digits"},
+      {"verdict": "entity rejected", "root": true, "entries": ["create-clock-1", "edit-clock-0", "ops", "version-4"], "note": "an edit clock of 0"},
+      {"verdict": "entity rejected", "root": true, "entries": ["create-clock-0", "edit-clock-5", "ops", "version-4"], "note": "a creation clock of 0"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-9007199254740992", "ops", "version-4"], "note": "a clock of 2^53, beyond the integers"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-5", "ops", "version-04"], "note": "a format version with a leading zero"},
+      {"verdict": "entity rejected", "root": false, "entries": [{"name": "edit-clock-5", "mode": "100644", "content": "5"}, "ops", "version-4"], "note": "an edit clock pointing to a blob that isn't empty"},
+      {"verdict": "entity rejected", "root": true, "entries": [{"name": "create-clock-1", "mode": "100644", "content": "1"}, "edit-clock-5", "ops", "version-4"], "note": "a creation clock pointing to a blob that isn't empty"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-5", "ops", {"name": "version-4", "mode": "100644", "content": "4"}], "note": "a format version pointing to a blob that isn't empty"},
+      {"verdict": "entity rejected", "root": false, "entries": [{"name": "edit-clock-5", "mode": "040000", "content": []}, "ops", "version-4"], "note": "an edit clock pointing to the empty tree, which has no bytes either"},
+      {"verdict": "entity rejected", "root": false, "entries": [{"name": "edit-clock-5", "mode": "100755", "content": ""}, "ops", "version-4"], "note": "an edit clock as an executable pointing to the empty blob"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-5", "ops", {"name": "version-4", "mode": "120000", "content": ""}], "note": "a format version as a symbolic link pointing to the empty blob"}
+    ]
+  },
 
   "operation_pack_examples": [
     {
@@ -92,5 +126,42 @@
         "ops": []
       }
     }
-  ]
+  ],
+
+  "json_examples": {
+    "description": "ops blobs as a reader finds them in git (dag-entity.md §5, values.md §2 and §4). raw is the blob, given as a JSON string; raw_hex is the blob in hexadecimal, for the blobs that are not valid UTF-8. verdict is valid, pack rejected or operation invalid: a reader must reject a pack whose blob breaks the rules of values.md §2, without an author whose id is an identity ID, or whose ops holds an element that is not an object with an integer type (dag-entity.md §5), and an integer that breaks the rules of values.md §4 elsewhere makes its operation invalid.",
+    "examples": [
+      {"verdict": "valid", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\"}]}", "note": "the reference: every rule followed"},
+      {"verdict": "valid", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"bug \\ud83d\\udc1b\"}]}", "note": "an escaped surrogate pair: U+1F41B"},
+      {"verdict": "valid", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"bug \ud83d\udc1b\"}]}", "note": "U+1F41B written in UTF-8"},
+      {"verdict": "pack rejected", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"a\\ud800b\"}]}", "note": "a high surrogate alone"},
+      {"verdict": "pack rejected", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"a\\udc00b\"}]}", "note": "a low surrogate alone"},
+      {"verdict": "pack rejected", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"a\\udc00\\ud800b\"}]}", "note": "a low surrogate before a high one"},
+      {"verdict": "pack rejected", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\",\"title\":\"other\"}]}", "note": "two members of the same name"},
+      {"verdict": "pack rejected", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\",\"title\":null}]}", "note": "two members of the same name, the second null"},
+      {"verdict": "pack rejected", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\",\"metadata\":{\"k\":\"a\",\"k\":\"b\"}}]}", "note": "two keys of the same name in a map"},
+      {"verdict": "valid", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\",\"Title\":\"other\"}]}", "note": "Title is an unknown member: the title is test bug"},
+      {"verdict": "pack rejected", "raw_hex": "7b22617574686f72223a7b226964223a2262323962376232653061636230613931646366336336633964386535663461336232633164306539663861376236633564346533663261316230633964386537227d2c226f7073223a5b7b2274797065223a312c2274696d657374616d70223a313630393435393230302c226e6f6e6365223a2241414141414141414141414141414141414141414141414141414141222c226d657373616765223a22222c227469746c65223a2261ff62227d5d7d", "note": "the byte FF, invalid in UTF-8"},
+      {"verdict": "pack rejected", "raw_hex": "7b22617574686f72223a7b226964223a2262323962376232653061636230613931646366336336633964386535663461336232633164306539663861376236633564346533663261316230633964386537227d2c226f7073223a5b7b2274797065223a312c2274696d657374616d70223a313630393435393230302c226e6f6e6365223a2241414141414141414141414141414141414141414141414141414141222c226d657373616765223a22222c227469746c65223a2261c0af62227d5d7d", "note": "an overlong encoding of /, invalid in UTF-8"},
+      {"verdict": "pack rejected", "raw_hex": "7b22617574686f72223a7b226964223a2262323962376232653061636230613931646366336336633964386535663461336232633164306539663861376236633564346533663261316230633964386537227d2c226f7073223a5b7b2274797065223a312c2274696d657374616d70223a313630393435393230302c226e6f6e6365223a2241414141414141414141414141414141414141414141414141414141222c226d657373616765223a22222c227469746c65223a2261eda08062227d5d7d", "note": "U+D800 encoded in UTF-8, invalid in UTF-8"},
+      {"verdict": "pack rejected", "raw": "\ufeff{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\"}]}", "note": "a byte order mark before the document"},
+      {"verdict": "valid", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\",\"nested\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}]}", "note": "nesting 64 deep, the deepest allowed: the pack, ops, the operation and 61 arrays in an unknown member"},
+      {"verdict": "pack rejected", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\",\"nested\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}]}", "note": "nesting 65 deep"},
+      {"verdict": "valid", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":9007199254740991,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\"}]}", "note": "a timestamp of 2^53 - 1, the largest integer"},
+      {"verdict": "operation invalid", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":9007199254740992,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\"}]}", "note": "a timestamp of 2^53, beyond the integers"},
+      {"verdict": "operation invalid", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200.0,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\"}]}", "note": "a timestamp with a fraction"},
+      {"verdict": "operation invalid", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1,\"timestamp\":1.6e9,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\"}]}", "note": "a timestamp with an exponent"},
+      {"verdict": "pack rejected", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[null]}", "note": "an element of ops that is null"},
+      {"verdict": "pack rejected", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[1]}", "note": "an element of ops that is not an object"},
+      {"verdict": "pack rejected", "raw": "{\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\"}]}", "note": "a pack without author"},
+      {"verdict": "pack rejected", "raw": "{\"author\":null,\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\"}]}", "note": "an author that is null is absent"},
+      {"verdict": "pack rejected", "raw": "{\"author\":{},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\"}]}", "note": "an author without id"},
+      {"verdict": "pack rejected", "raw": "{\"author\":{\"id\":\"B29B7B2E0ACB0A91DCF3C6C9D8E5F4A3B2C1D0E9F8A7B6C5D4E3F2A1B0C9D8E7\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\"}]}", "note": "an author id in uppercase"},
+      {"verdict": "valid", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\",\"name\":\"Alice\"},\"ops\":[{\"type\":1,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\"}]}", "note": "a member of author that the reader does not know is ignored"},
+      {"verdict": "pack rejected", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\"}]}", "note": "an element of ops without type"},
+      {"verdict": "pack rejected", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":\"1\",\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\"}]}", "note": "a type that is a string"},
+      {"verdict": "pack rejected", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":[{\"type\":1.0,\"timestamp\":1609459200,\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"message\":\"\",\"title\":\"test bug\"}]}", "note": "a type with a fraction"},
+      {"verdict": "valid", "raw": "{\"author\":{\"id\":\"b29b7b2e0acb0a91dcf3c6c9d8e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7\"},\"ops\":null}", "note": "ops that is null is absent: the pack holds no operation, as the pack of a merge commit"}
+    ]
+  }
 }
