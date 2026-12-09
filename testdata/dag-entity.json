@@ -71,6 +71,37 @@
     }
   ],
 
+  "tree_examples": {
+    "description": "Entries of a commit's tree, as a reader finds them in git (dag-entity.md §3 and §4), for an entity of format version 4. An entry is its name, or an object with its name, its git mode, 100644 for a regular file, 100755 for an executable, 120000 for a symbolic link or 040000 for a tree, and its content: the bytes of a blob as a string, the entries of a tree in the same form. An entry given by its name alone is ops, holding a valid pack, or points to the empty blob. root tells whether the commit is the root. Everything else about the commit is valid, its edit clock against those of its parents included. verdict is valid or entity rejected.",
+    "examples": [
+      {"verdict": "valid", "root": true, "entries": ["create-clock-1", "edit-clock-5", "ops", "version-4"], "note": "the reference for a root commit"},
+      {"verdict": "valid", "root": false, "entries": ["edit-clock-5", "ops", "version-4"], "note": "the reference for another commit"},
+      {"verdict": "valid", "root": false, "entries": ["edit-clock-5", {"name": "notes", "mode": "100644", "content": "text"}, "ops", "version-4"], "note": "an entry that belongs to no row, ignored with its content"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-5", "edit-clock-9", "ops", "version-4"], "note": "two edit clocks"},
+      {"verdict": "entity rejected", "root": false, "entries": ["ops", "version-4"], "note": "no edit clock"},
+      {"verdict": "entity rejected", "root": true, "entries": ["create-clock-1", "create-clock-2", "edit-clock-5", "ops", "version-4"], "note": "two creation clocks"},
+      {"verdict": "entity rejected", "root": true, "entries": ["edit-clock-5", "ops", "version-4"], "note": "a root commit without a creation clock"},
+      {"verdict": "entity rejected", "root": false, "entries": ["create-clock-1", "edit-clock-5", "ops", "version-4"], "note": "a creation clock on a commit other than the root"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-5", "ops", "version-4", "version-5"], "note": "two format versions"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-5", "ops"], "note": "no format version"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-5", "version-4"], "note": "no ops"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-007", "ops", "version-4"], "note": "a clock with leading zeros"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-+7", "ops", "version-4"], "note": "a clock with a sign"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-0x7", "ops", "version-4"], "note": "a clock in hexadecimal"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-", "ops", "version-4"], "note": "a clock without digits"},
+      {"verdict": "entity rejected", "root": true, "entries": ["create-clock-1", "edit-clock-0", "ops", "version-4"], "note": "an edit clock of 0"},
+      {"verdict": "entity rejected", "root": true, "entries": ["create-clock-0", "edit-clock-5", "ops", "version-4"], "note": "a creation clock of 0"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-9007199254740992", "ops", "version-4"], "note": "a clock of 2^53, beyond the integers"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-5", "ops", "version-04"], "note": "a format version with a leading zero"},
+      {"verdict": "entity rejected", "root": false, "entries": [{"name": "edit-clock-5", "mode": "100644", "content": "5"}, "ops", "version-4"], "note": "an edit clock pointing to a blob that isn't empty"},
+      {"verdict": "entity rejected", "root": true, "entries": [{"name": "create-clock-1", "mode": "100644", "content": "1"}, "edit-clock-5", "ops", "version-4"], "note": "a creation clock pointing to a blob that isn't empty"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-5", "ops", {"name": "version-4", "mode": "100644", "content": "4"}], "note": "a format version pointing to a blob that isn't empty"},
+      {"verdict": "entity rejected", "root": false, "entries": [{"name": "edit-clock-5", "mode": "040000", "content": []}, "ops", "version-4"], "note": "an edit clock pointing to the empty tree, which has no bytes either"},
+      {"verdict": "entity rejected", "root": false, "entries": [{"name": "edit-clock-5", "mode": "100755", "content": ""}, "ops", "version-4"], "note": "an edit clock as an executable pointing to the empty blob"},
+      {"verdict": "entity rejected", "root": false, "entries": ["edit-clock-5", "ops", {"name": "version-4", "mode": "120000", "content": ""}], "note": "a format version as a symbolic link pointing to the empty blob"}
+    ]
+  },
+
   "operation_pack_examples": [
     {
       "description": "Minimal valid operation pack for a new bug",

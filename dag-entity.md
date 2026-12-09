@@ -61,11 +61,15 @@ has ever stored a git-bug entity already has it.
 
 | Tree entry name    | Object type  | Required                              | Meaning                                                                             |
 |--------------------|--------------|---------------------------------------|-------------------------------------------------------------------------------------|
-| `version-<N>`      | blob (empty) | always                                | Format version; `N` is a decimal integer                                            |
+| `version-<N>`      | blob (empty) | always                                | Format version                                                                      |
 | `ops`              | blob         | always                                | JSON-serialized operation pack (see [§5](#5-operation-pack-blob))                   |
-| `edit-clock-<N>`   | blob (empty) | always                                | Lamport edit time; `N` is a decimal integer                                         |
-| `create-clock-<N>` | blob (empty) | first commit only                     | Lamport creation time; `N` is a decimal integer                                     |
+| `edit-clock-<N>`   | blob (empty) | always                                | Lamport edit time                                                                   |
+| `create-clock-<N>` | blob (empty) | first commit only                     | Lamport creation time                                                               |
 | `extra/`           | tree         | when operations have file attachments | File blobs referenced by operations in this pack (see [§6.3](#63-file-attachments)) |
+
+In these names, `<N>` is a positive integer written `[1-9][0-9]*`. An entry belongs to a row
+by its name: `ops` and `extra/` as a whole, the others by the part before `<N>`. A reader
+ignores an entry that belongs to no row.
 
 The `version-<N>` entry encodes the format version number for this entity type. A reader
 **must** check the version before attempting to decode the `ops` blob, and **must** return
@@ -79,8 +83,12 @@ A reader **must** reject an entity that violates any of the following:
 - The DAG has exactly one root commit (a commit with no parents).
 - Non-root commits have at least one parent.
 - Merge commits (more than one parent) carry zero operations in their `ops` blob.
-- The first (root) commit has a `create-clock-<N>` entry with N > 0.
-- Every commit has an `edit-clock-<N>` entry.
+- Every commit has exactly one `ops`, one `version-<N>` and one `edit-clock-<N>` entry
+  ([§3](#3-commit-structure)).
+- The first (root) commit has exactly one `create-clock-<N>` entry, and the other commits
+  have none.
+- Every version and clock entry is a regular file (mode `100644`) pointing to the empty
+  blob, and its `<N>` is written as [§3](#3-commit-structure) defines.
 - Every clock entry has an N of at most 2⁵³ − 1, the largest integer of
   [values.md §4](values.md#4-integers): a client records the clocks it witnesses in JSON,
   as in the `times` of an identity version.
