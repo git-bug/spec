@@ -1,6 +1,6 @@
 # Specification: identity format
 
-This document is the formal specification for the identity data format used by git-bug.
+This document is the formal specification for the identity data format used by `git-bug`.
 Identities represent users who author operations. They are stored independently from
 entities and are referenced by ID from operation packs.
 
@@ -72,7 +72,7 @@ are `metadata` and `times`. A reader reads an absent optional field as empty.
 
 An `avatar_url` that is not empty is an HTTPS URL
 ([values.md §9](values.md#9-https-urls)): a writer writes no other. A reader reads any other
-value as absent, without making the version invalid: git-bug v0.12.0 wrote any URL, and a
+value as absent, without making the version invalid: `git-bug` v0.12.0 wrote any URL, and a
 picture is not worth rejecting an identity. A client shows its picture when it can fetch
 it.
 
