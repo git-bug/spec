@@ -1,6 +1,6 @@
-# git-bug data format specification
+# `git-bug` data format specification
 
-This directory specifies the data format git-bug uses to store entities (bugs,
+This directory specifies the data format `git-bug` uses to store entities (bugs,
 pull-requests, …) and identities inside a git repository.
 
 
@@ -21,12 +21,12 @@ Each entity type gets its own spec, following the structure of `bug.md`.
 
 Third-party clients, tools, and extensions that implement or build on this format are
 welcome. The additive extensibility described below means that new operation types and
-entity namespaces can be introduced independently, without modifying git-bug itself.
+entity namespaces can be introduced independently, without modifying `git-bug` itself.
 
 That said, **coordination helps avoid conflicts**. Because operation type integers are
 scoped per entity and entity namespaces are plain strings, two independent parties could
 accidentally pick the same value for different purposes. If you are building something
-intended for broad use, opening a discussion on the git-bug issue tracker is encouraged so
+intended for broad use, opening a discussion on the `git-bug` issue tracker is encouraged so
 that identifiers can be reserved and extensions can be made visible to the wider ecosystem.
 
 
@@ -34,8 +34,8 @@ that identifiers can be reserved and extensions can be made visible to the wider
 
 ### Operation-based CRDT
 
-git-bug entities are **operation-based CRDTs** (CmRDTs). Rather than storing the current
-state of an entity directly, git-bug stores the sequence of *operations* that produced that
+`git-bug` entities are **operation-based CRDTs** (CmRDTs). Rather than storing the current
+state of an entity directly, `git-bug` stores the sequence of *operations* that produced that
 state. The current state (the *snapshot*) is always derived by replaying those operations;
 it is never stored persistently.
 
